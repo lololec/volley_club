@@ -129,6 +129,13 @@ nav button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
 .big button.on{color:var(--star);border-color:var(--star)}
 .srow{padding:10px 14px 14px;border-bottom:1px solid var(--line)}.srow:last-child{border-bottom:0}
 .sl1{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.srow.on{background:var(--tint)}.srow.on .chk{background:var(--ok);border-color:var(--ok);color:#fff}
+.chkb{border:0;background:none;padding:8px;margin:-8px 0 -8px -8px;flex:none}
+.msel{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0 12px}
+.msel .ml1{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px}
+.msel .ml1 .sub{font-size:15px}
+.msel .card{padding:12px 14px;margin-top:8px}
+.msel .del{width:100%;margin-top:10px;border:1.5px solid var(--bad)}
 .nmb{flex:1;text-align:left;background:none;border:0;padding:6px 0;font-weight:600;font-size:18px;min-width:0;overflow-wrap:anywhere}
 .del{border:0;background:none;color:var(--bad);font-weight:700;font-size:14px;min-width:46px;height:44px;border-radius:12px;padding:0 10px;flex:none}
 .del.armed{background:var(--bad);color:#fff}
@@ -160,7 +167,7 @@ function fdate(d){return cap(d.toLocaleDateString("fr-FR",{weekday:"long",day:"n
 var ISO=["","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
 var COLORS=["#f26b0f","#2f80ed","#1f9d6b","#e5604d","#9b59b6","#17a2b8","#e67e22","#7f8c8d"];
 var ST={db:null,noDb:false,isEditor:false,adminOK:false,cfgState:undefined,cfgHash:null,me:null,tab:"seances",view:null,sub:"inscrits",atab:"evenements",
- members:{},levels:{},slots:{},events:{},signups:{},teams:{},loaded:{},form:{newLv:2},q:"",adq:"",edit:false,tgOpen:false,tgSel:{},arm:null,sheet:null,theme:"auto",pend:false,slow:false,q2:{}};
+ members:{},levels:{},slots:{},events:{},signups:{},teams:{},loaded:{},form:{newLv:2},q:"",adq:"",edit:false,tgOpen:false,tgSel:{},msel:{},arm:null,sheet:null,theme:"auto",pend:false,slow:false,q2:{}};
 var drag=null,pg=null;
 
 /* ---------- Réglages locaux ---------- */
@@ -343,16 +350,26 @@ function vSession(){
   h+=rsvpSection(s.sk,"maybe","Pas sûrs",adm)+rsvpSection(s.sk,"no","Absents",adm);
   if(adm)h+='<div class="bar"><button class="btn sec" data-a="addp">Ajouter des adhérents</button></div>';
   return h}
+function adminList(){var q=ST.adq.trim().toLowerCase();return memberList().filter(function(m){return!q||m.name.toLowerCase().indexOf(q)>-1})}
+function selIds(){return Object.keys(ST.msel).filter(function(k){return ST.msel[k]&&ST.members[k]})}
+function adminSel(){
+  var L=adminList();if(!L.length)return'';
+  var S=selIds(),n=S.length,all=L.every(function(m){return ST.msel[m.id]});
+  var h='<div class="ml1"><span class="sub">'+(n?n+' sélectionné'+(n>1?'s':''):'Coche des adhérents pour les modifier ensemble')+'</span><button class="btn sec sm" data-a="mselall">'+(all?'Tout désélectionner':'Tout sélectionner')+'</button></div>';
+  if(n){var lvs=S.map(lv),same=lvs.every(function(x){return x===lvs[0]})?lvs[0]:0;
+    h+='<div class="card"><label style="margin-top:0">Niveau de la sélection</label><div class="big">'+[1,2,3].map(function(i){return'<button data-a="msetlv" data-v="'+i+'" class="'+(same&&i<=same?'on':'')+'" aria-label="'+i+' étoile'+(i>1?'s':'')+' pour la sélection">★</button>'}).join("")+'</div>'+
+    '<button class="del'+(ST.arm==="mdel"?' armed':'')+'" data-a="mdel">'+(ST.arm==="mdel"?'Confirmer la suppression de '+n:'Supprimer '+n+' adhérent'+(n>1?'s':''))+'</button></div>'}
+  return h}
 function adminRows(){
-  var q=ST.adq.trim().toLowerCase(),L=memberList().filter(function(m){return!q||m.name.toLowerCase().indexOf(q)>-1});
-  return L.length?L.map(function(m){var l=lv(m.id);return'<div class="srow"><div class="sl1"><button class="nmb" data-a="rename" data-id="'+m.id+'">'+esc(m.name)+'</button><button class="del'+(ST.arm==="dm"+m.id?' armed':'')+'" data-a="delm" data-id="'+m.id+'">'+(ST.arm==="dm"+m.id?'Confirmer':'Supprimer')+'</button></div><div class="big">'+[1,2,3].map(function(i){return'<button data-a="setlv" data-id="'+m.id+'" data-v="'+i+'" class="'+(i<=l?'on':'')+'" aria-label="'+i+' étoile'+(i>1?'s':'')+'">★</button>'}).join("")+'</div></div>'}).join(""):'<div class="empty">Aucun adhérent.</div>'}
+  var L=adminList();
+  return L.length?L.map(function(m){var l=lv(m.id),on=!!ST.msel[m.id];return'<div class="srow'+(on?' on':'')+'"><div class="sl1"><button class="chkb" data-a="msel" data-id="'+m.id+'" aria-pressed="'+on+'" aria-label="Sélectionner '+esc(m.name)+'"><span class="chk">✓</span></button><button class="nmb" data-a="rename" data-id="'+m.id+'">'+esc(m.name)+'</button><button class="del'+(ST.arm==="dm"+m.id?' armed':'')+'" data-a="delm" data-id="'+m.id+'">'+(ST.arm==="dm"+m.id?'Confirmer':'Supprimer')+'</button></div><div class="big">'+[1,2,3].map(function(i){return'<button data-a="setlv" data-id="'+m.id+'" data-v="'+i+'" class="'+(i<=l?'on':'')+'" aria-label="'+i+' étoile'+(i>1?'s':'')+'">★</button>'}).join("")+'</div></div>'}).join(""):'<div class="empty">Aucun adhérent.</div>'}
 function vAdmin(){
   var h=header()+'<h1>Admin</h1><div class="seg"><button data-a="atab" data-v="evenements" class="'+(ST.atab==="evenements"?'on':'')+'">Événements</button><button data-a="atab" data-v="adherents" class="'+(ST.atab==="adherents"?'on':'')+'">Adhérents</button></div>';
   if(ST.atab==="adherents"){
     var n=memberList().length;
     h+='<div class="card" style="padding:14px"><label for="f-names" style="margin-top:0">Ajouter des adhérents</label><textarea id="f-names" data-f="names" rows="3" placeholder="Colle une liste : un nom par ligne, ou séparés par des virgules, ou l’export d’un groupe WhatsApp">'+fv("names")+'</textarea>'+
     '<label>Niveau de départ</label><div class="big">'+[1,2,3].map(function(i){return'<button data-a="newlv" data-v="'+i+'" class="'+(i<=ST.form.newLv?'on':'')+'" aria-label="'+i+' étoiles">★</button>'}).join("")+'</div><div class="bar"><button class="btn" data-a="addm">Ajouter</button></div></div>'+
-    '<h2>'+n+' adhérent'+(n>1?'s':'')+'</h2>'+(n?'<input type="text" id="adq" placeholder="Rechercher" value="'+esc(ST.adq)+'" autocomplete="off" style="margin-bottom:12px">':'')+'<div class="card" id="alst">'+adminRows()+'</div>';
+    '<h2>'+n+' adhérent'+(n>1?'s':'')+'</h2>'+(n?'<input type="text" id="adq" placeholder="Rechercher" value="'+esc(ST.adq)+'" autocomplete="off" style="margin-bottom:12px">':'')+(n?'<div class="msel" id="amsel">'+adminSel()+'</div>':'')+'<div class="card" id="alst">'+adminRows()+'</div>';
   }else{
     var slots=Object.keys(ST.slots).map(function(id){return Object.assign({id:id},ST.slots[id])}).sort(function(a,b){return a.day-b.day||String(a.time).localeCompare(String(b.time))});
     h+='<h2 style="margin-top:6px">Créneaux de chaque semaine</h2><div class="card">'+(slots.length?slots.map(function(s){return'<div class="row"><span class="nm">'+ISO[s.day]+' '+esc(String(s.time||"").replace(":","h"))+'<div class="sub">'+esc((s.label||"Entraînement")+(s.place?' · '+s.place:''))+'</div></span><button class="del'+(ST.arm==="ds"+s.id?' armed':'')+'" data-a="delslot" data-id="'+s.id+'">'+(ST.arm==="ds"+s.id?'Confirmer':'Supprimer')+'</button></div>'}).join(""):'<div class="empty">Aucun créneau.</div>')+'</div>'+
@@ -405,7 +422,7 @@ function saveMe(id){if(ST.mePath&&ST.db)ST.db.doc(ST.mePath).set({me:id}).catch(
 function armed(key,fn){if(ST.arm===key){ST.arm=null;fn();return}ST.arm=key;render(true);setTimeout(function(){if(ST.arm===key){ST.arm=null;render(false)}},3500)}
 async function act(a,el,e){
   var id=el.dataset.id,sk=el.dataset.sk,db=ST.db,was=ST.arm;
-  if(["gen","delm","delslot","delev","resetcode"].indexOf(a)<0)ST.arm=null;
+  if(["gen","delm","mdel","delslot","delev","resetcode"].indexOf(a)<0)ST.arm=null;
   switch(a){
   case"theme":ST.theme=ST.theme==="auto"?"light":ST.theme==="light"?"dark":"auto";lsSet("vc-theme",ST.theme==="auto"?null:ST.theme);applyTheme();return render(true);
   case"lock":if(!ST.isEditor)return toast("Espace réservé aux personnes qui peuvent modifier la page.");if(ST.adminOK){ST.tab="admin";ST.view=null;return render(true)}ST.form.code="";ST.sheet={k:"code"};return render(true);
@@ -442,7 +459,15 @@ async function act(a,el,e){
   case"setlv":ST.levels[id]={level:+el.dataset.v};render(true);return guard(db.doc("levels/"+id).set({level:+el.dataset.v}));
   case"rename":ST.form.rename=nameOf(id);ST.sheet={k:"rename",id:id};return render(true);
   case"saverename":{var nm=(ST.form.rename||"").trim();if(!nm)return toast("Saisis un nom");ST.members[ST.sheet.id]={name:nm};var rid2=ST.sheet.id;ST.sheet=null;render(true);return guard(db.doc("members/"+rid2).update({name:nm}))}
-  case"delm":return armed("dm"+id,function(){delete ST.members[id];delete ST.levels[id];render(true);guard(db.doc("members/"+id).delete());guard(db.doc("levels/"+id).delete())});
+  case"msel":ST.msel[id]=!ST.msel[id];return render(true);
+  case"mselall":{var VL=adminList(),allOn=VL.every(function(m){return ST.msel[m.id]});VL.forEach(function(m){if(allOn)delete ST.msel[m.id];else ST.msel[m.id]=true});return render(true)}
+  case"msetlv":{var SL=selIds(),nv=+el.dataset.v;if(!SL.length)return;SL.forEach(function(m){ST.levels[m]={level:nv}});render(true);
+    for(var k2=0;k2<SL.length;k2++)await guard(db.doc("levels/"+SL[k2]).set({level:nv}));
+    return toast(SL.length+" adhérent"+(SL.length>1?"s":"")+" à "+nv+" étoile"+(nv>1?"s":""))}
+  case"mdel":{var SD=selIds();if(!SD.length)return;return armed("mdel",async function(){SD.forEach(function(m){delete ST.members[m];delete ST.levels[m]});ST.msel={};render(true);
+    for(var k3=0;k3<SD.length;k3++){await guard(db.doc("members/"+SD[k3]).delete());await guard(db.doc("levels/"+SD[k3]).delete())}
+    toast(SD.length+" adhérent"+(SD.length>1?"s":"")+" supprimé"+(SD.length>1?"s":""))})}
+  case"delm":return armed("dm"+id,function(){delete ST.msel[id];delete ST.members[id];delete ST.levels[id];render(true);guard(db.doc("members/"+id).delete());guard(db.doc("levels/"+id).delete())});
   case"addslot":{var sid=uid();var sl={day:+(ST.form.slotDay||1),time:ST.form.slotTime||"18:00",place:(ST.form.slotPlace||"").trim(),label:(ST.form.slotLabel||"").trim()};
     ST.slots[sid]=sl;ST.form.slotPlace="";ST.form.slotLabel="";render(true);return guard(db.doc("slots/"+sid).set(sl))}
   case"delslot":return armed("ds"+id,function(){delete ST.slots[id];render(true);guard(db.doc("slots/"+id).delete())});
@@ -475,7 +500,7 @@ document.addEventListener("click",function(e){var el=e.target.closest("[data-a]"
 document.addEventListener("input",function(e){var t=e.target;
   if(t.dataset&&t.dataset.f)ST.form[t.dataset.f]=t.value;
   if(t.id==="q"){ST.q=t.value;$("#lst").innerHTML=introRows()}
-  if(t.id==="adq"){ST.adq=t.value;$("#alst").innerHTML=adminRows()}});
+  if(t.id==="adq"){ST.adq=t.value;$("#alst").innerHTML=adminRows();var ms=$("#amsel");if(ms)ms.innerHTML=adminSel()}});
 document.addEventListener("focusout",function(){setTimeout(function(){if(ST.pend)render(false)},50)});
 
 /* ---------- Glisser-déposer (tactile et souris) ---------- */
