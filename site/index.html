@@ -66,6 +66,9 @@ nav button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
 .sess{display:flex;flex-direction:column;gap:10px;padding:12px;margin-bottom:10px}
 .tag.tb{background:#2f80ed;color:#fff}
 .tag.tm{background:#8b5cf6;color:#fff}
+.tag.ta{background:#f5b301;color:#1c1c1f}
+.wks{border-top:1px solid var(--line);margin:0 -12px -12px;padding:2px 0}.wks .sw{margin:0;padding:8px 14px;font-weight:600}
+.vwks{margin:12px 0}.vwks .sw{margin:0;border-bottom:1px solid var(--line);font-weight:600}.vwks .sw:last-child{border-bottom:0}
 .seg button.on[data-v="match"]{background:#8b5cf6;color:#fff}
 .box{border:2px solid var(--line);border-radius:28px;padding:2px 12px 2px;margin-bottom:16px}
 .box h2{margin:12px 2px 10px;font-size:20px}
@@ -192,6 +195,11 @@ function sessionObj(sk){
   if(sk.indexOf("ev-")===0){var id=sk.slice(3),e=ST.events[id];return e?evSess(id,e,evDate(e)):null}
   var d=sk.slice(0,10),sid=sk.slice(11),s=ST.slots[sid];if(!s)return null;var t=(s.time||"18:00").split(":"),dt=new Date(d+"T00:00");dt.setHours(+t[0]||0,+t[1]||0,0,0);
   return{sk:sk,kind:"slot",title:s.label||"Séance",dt:dt,time:s.time||"",place:s.place||"",desc:"",d:d}}
+function wkFlags(sk){if(!sk||sk.indexOf("ev-")===0)return{};var s=ST.slots[sk.slice(11)];return(s&&s.weeks&&s.weeks[sk.slice(0,10)])||{}}
+function wkTags(sk){var f=wkFlags(sk);return(f.match?' <span class="tag tm">Match</span>':'')+(f.match&&f.apero?' <span class="tag ta">Apéro</span>':'')}
+function wkToggles(s){if(s.kind!=="slot")return'';var f=wkFlags(s.sk);
+  function row(k,lbl,on){return'<div class="sw"><span>'+lbl+'</span><button class="tog'+(on?' on':'')+'" data-a="wk" data-sk="'+esc(s.sk)+'" data-k="'+k+'" role="switch" aria-checked="'+!!on+'" aria-label="'+lbl+'"></button></div>'}
+  return row("match","Match cette semaine",f.match)+(f.match?row("apero","Apéro après le match",f.apero):'')}
 function upcomingEvents(){var ws=winStart(new Date());return Object.keys(ST.events).map(function(id){return evSess(id,ST.events[id],evDate(ST.events[id]))}).filter(function(s){return s.dt>=ws}).sort(function(a,b){return a.dt-b.dt})}
 
 /* ---------- Données ---------- */
@@ -285,9 +293,9 @@ function vIntro(){
 function sessCard(s,showDesc){
   var n=regs(s.sk).length,on=regs(s.sk).indexOf(ST.me)>-1,dt=s.dt,mb=rsvpIds(s.sk,"maybe").length,my=(ST.signups[s.sk+"__"+ST.me]||{}).r;
   var badge='<div class="dbg"><span>'+esc(dt.toLocaleDateString("fr-FR",{weekday:"short"}).replace(".",""))+'</span><b>'+dt.getDate()+'</b><span>'+esc(dt.toLocaleDateString("fr-FR",{month:"short"}).replace(".",""))+'</span></div>';
-  return '<div class="card sess"><button class="sinfo" data-a="open" data-sk="'+esc(s.sk)+'">'+badge+'<div style="min-width:0"><div class="stt">'+esc(s.title)+' <span class="tag'+(s.kind==="event"?'':' tb')+'">'+(s.kind==="event"?'Événement':'Entraînement')+'</span>'+'</div><div class="sub">'+
+  return '<div class="card sess"><button class="sinfo" data-a="open" data-sk="'+esc(s.sk)+'">'+badge+'<div style="min-width:0"><div class="stt">'+esc(s.title)+' <span class="tag'+(s.kind==="event"?'':' tb')+'">'+(s.kind==="event"?'Événement':'Entraînement')+'</span>'+wkTags(s.sk)+'</div><div class="sub">'+
   (s.time?esc(s.time.replace(":","h"))+' · ':'')+(s.place?esc(s.place)+' · ':'')+(s.kind==="event"?n+' présent'+(n>1?'s':'')+(mb?' · '+mb+' pas sûr'+(mb>1?'s':''):''):n+' inscrit'+(n>1?'s':''))+'</div>'+(showDesc&&s.desc?'<div class="desc">'+esc(s.desc)+'</div>':'')+'</div></button>'+
-  (ST.me&&ST.members[ST.me]?rsvpBar(s.sk,true):'')+'</div>'}
+  (ST.me&&ST.members[ST.me]?rsvpBar(s.sk,true):'')+(ST.adminOK&&s.kind==="slot"?'<div class="wks">'+wkToggles(s)+'</div>':'')+'</div>'}
 function boxes(S){var w=S.filter(function(s){return s.kind!=="event"}),e=S.filter(function(s){return s.kind==="event"});
   function box(cls,title,L){return L.length?'<section class="box '+cls+'" aria-label="'+title+'"><h2>'+title+' <span class="sub">('+L.length+')</span></h2>'+L.map(function(s){return sessCard(s,false)}).join("")+'</section>':''}
   return box("week","Semaine",w)+box("ev","Événements",e)}
@@ -341,8 +349,8 @@ function vSession(){
   var s=sessionObj(ST.view);
   if(!s)return '<button class="back" data-a="back">‹ Retour</button><div class="card empty">Séance introuvable.</div>';
   var P=regs(s.sk),on=P.indexOf(ST.me)>-1,adm=ST.adminOK;
-  var h='<button class="back" data-a="back">‹ Retour</button><h1>'+esc(s.title)+' <span class="tag'+(s.kind==="event"?'':' tb')+'" style="font-size:13px">'+(s.kind==="event"?'Événement':'Entraînement')+'</span></h1><p class="sub">'+esc(fdate(s.dt))+(s.time?' · '+esc(s.time.replace(":","h")):'')+(s.place?' · '+esc(s.place):'')+'</p>'+(s.desc?'<p class="desc">'+esc(s.desc)+'</p>':'')+
-  
+  var h='<button class="back" data-a="back">‹ Retour</button><h1>'+esc(s.title)+' <span class="tag'+(s.kind==="event"?'':' tb')+'" style="font-size:13px">'+(s.kind==="event"?'Événement':'Entraînement')+'</span>'+wkTags(s.sk)+'</h1><p class="sub">'+esc(fdate(s.dt))+(s.time?' · '+esc(s.time.replace(":","h")):'')+(s.place?' · '+esc(s.place):'')+'</p>'+(s.desc?'<p class="desc">'+esc(s.desc)+'</p>':'')+
+  (adm&&s.kind==="slot"?'<div class="card vwks">'+wkToggles(s)+'</div>':'')+
   '<p class="sub hint" style="text-align:center;margin:4px 0">↑ Glisse vers le haut pour voir les inscrits et les équipes</p><div class="seg"><button data-a="sub" data-v="inscrits" class="'+(ST.sub==="inscrits"?'on':'')+'">Présents ('+P.length+')</button><button data-a="sub" data-v="equipes" class="'+(ST.sub==="equipes"?'on':'')+'">Équipes</button></div>';
   if(ST.sub==="equipes")return h+vTeams(s);
   var L=P.slice().sort(function(a,b){return nameOf(a).localeCompare(nameOf(b),"fr")});
@@ -372,7 +380,7 @@ function vAdmin(){
     '<h2>'+n+' adhérent'+(n>1?'s':'')+'</h2>'+(n?'<input type="text" id="adq" placeholder="Rechercher" value="'+esc(ST.adq)+'" autocomplete="off" style="margin-bottom:12px">':'')+(n?'<div class="msel" id="amsel">'+adminSel()+'</div>':'')+'<div class="card" id="alst">'+adminRows()+'</div>';
   }else{
     var slots=Object.keys(ST.slots).map(function(id){return Object.assign({id:id},ST.slots[id])}).sort(function(a,b){return a.day-b.day||String(a.time).localeCompare(String(b.time))});
-    h+='<h2 style="margin-top:6px">Créneaux de chaque semaine</h2><div class="card">'+(slots.length?slots.map(function(s){return'<div class="row"><span class="nm">'+ISO[s.day]+' '+esc(String(s.time||"").replace(":","h"))+'<div class="sub">'+esc((s.label||"Entraînement")+(s.place?' · '+s.place:''))+'</div></span><button class="del'+(ST.arm==="ds"+s.id?' armed':'')+'" data-a="delslot" data-id="'+s.id+'">'+(ST.arm==="ds"+s.id?'Confirmer':'Supprimer')+'</button></div>'}).join(""):'<div class="empty">Aucun créneau.</div>')+'</div>'+
+    h+='<h2 style="margin-top:6px">Créneaux de chaque semaine</h2><div class="card">'+(slots.length?slots.map(function(s){return'<div class="row"><button class="nmb" data-a="editslot" data-id="'+s.id+'" aria-label="Modifier le créneau">'+ISO[s.day]+' '+esc(String(s.time||"").replace(":","h"))+' <span class="sub" style="font-weight:500">✎</span><div class="sub">'+esc((s.label||"Entraînement")+(s.place?' · '+s.place:''))+'</div></button><button class="del'+(ST.arm==="ds"+s.id?' armed':'')+'" data-a="delslot" data-id="'+s.id+'">'+(ST.arm==="ds"+s.id?'Confirmer':'Supprimer')+'</button></div>'}).join(""):'<div class="empty">Aucun créneau.</div>')+'</div>'+
     '<div class="card" style="padding:14px;margin-top:12px"><label for="f-sd" style="margin-top:0">Jour</label><select id="f-sd" data-f="slotDay">'+[1,2,3,4,5,6,7].map(function(d){return'<option value="'+d+'"'+(+(ST.form.slotDay||1)===d?' selected':'')+'>'+ISO[d]+'</option>'}).join("")+'</select>'+
     '<label for="f-st">Heure</label><input type="time" id="f-st" data-f="slotTime" value="'+(fv("slotTime")||'18:00')+'"><label for="f-sl">Nom (facultatif)</label><input type="text" id="f-sl" data-f="slotLabel" value="'+fv("slotLabel")+'" placeholder="Entraînement"><label for="f-sp">Lieu (facultatif)</label><input type="text" id="f-sp" data-f="slotPlace" value="'+fv("slotPlace")+'" placeholder="Gymnase"><div class="bar"><button class="btn" data-a="addslot">Ajouter le créneau</button></div></div>'+
     '<h2>Événements exceptionnels</h2><div class="card" style="padding:14px"><label for="f-et" style="margin-top:0">Titre</label><input type="text" id="f-et" data-f="evTitle" value="'+fv("evTitle")+'" placeholder="Tournoi de Noël"><label for="f-ed">Date</label><input type="date" id="f-ed" data-f="evDate" value="'+fv("evDate")+'"><label for="f-eh">Heure (facultatif)</label><input type="time" id="f-eh" data-f="evTime" value="'+fv("evTime")+'"><label for="f-ep">Lieu (facultatif)</label><input type="text" id="f-ep" data-f="evPlace" value="'+fv("evPlace")+'"><label for="f-ex">Description (facultatif)</label><textarea id="f-ex" data-f="evDesc" rows="3">'+fv("evDesc")+'</textarea><div class="bar"><button class="btn" data-a="addev">Ajouter l’événement</button></div></div>';
@@ -388,6 +396,9 @@ function sheetHTML(){
       h='<h2>'+(has?'Code admin':'Créer le code admin')+'</h2><p class="sub">'+(has?'Saisis le code pour ouvrir l’espace admin.':'Choisis un code d’au moins 4 caractères. Tu le saisiras à chaque ouverture.')+'</p><label for="f-code">Code</label><input type="password" id="f-code" data-f="code" value="'+fv("code")+'" autocomplete="off" inputmode="text">'+
       '<div class="bar"><button class="btn sec" data-a="closeS2">Annuler</button><button class="btn" data-a="unlock">'+(has?'Ouvrir':'Créer le code')+'</button></div>'+(has&&!window.VC_ADMIN?'<button class="btn danger sm'+(ST.arm==="rc"?' armed':'')+'" data-a="resetcode">'+(ST.arm==="rc"?'Confirmer la réinitialisation':'Code oublié ? Réinitialiser')+'</button>':'')}}
   if(s.k==="rename")h='<h2>Modifier le nom</h2><label for="f-rn">Nom</label><input type="text" id="f-rn" data-f="rename" value="'+fv("rename")+'" autocomplete="off"><div class="bar"><button class="btn sec" data-a="closeS2">Annuler</button><button class="btn" data-a="saverename">Enregistrer</button></div>';
+  if(s.k==="slot")h='<h2>Modifier le créneau</h2><label for="f-esd">Jour</label><select id="f-esd" data-f="esDay">'+[1,2,3,4,5,6,7].map(function(d){return'<option value="'+d+'"'+(+ST.form.esDay===d?' selected':'')+'>'+ISO[d]+'</option>'}).join("")+'</select>'+
+    '<label for="f-est">Heure</label><input type="time" id="f-est" data-f="esTime" value="'+fv("esTime")+'"><label for="f-esl">Nom (facultatif)</label><input type="text" id="f-esl" data-f="esLabel" value="'+fv("esLabel")+'" placeholder="Entraînement"><label for="f-esp">Lieu (facultatif)</label><input type="text" id="f-esp" data-f="esPlace" value="'+fv("esPlace")+'" placeholder="Gymnase">'+
+    '<div class="bar"><button class="btn sec" data-a="closeS2">Annuler</button><button class="btn" data-a="saveslot">Enregistrer</button></div>';
   if(s.k==="addp"){
     var cur={};regs(s.sk).forEach(function(m){cur[m]=1});var L=memberList().filter(function(m){return!cur[m.id]}),n=Object.keys(ST.form.addSel||{}).filter(function(k){return ST.form.addSel[k]}).length;
     h='<h2>Ajouter des adhérents</h2><div class="card" style="margin-top:10px">'+(L.length?L.map(function(m){var on=ST.form.addSel&&ST.form.addSel[m.id];return'<button class="row'+(on?' on':'')+'" data-a="addsel" data-id="'+m.id+'" role="checkbox" aria-checked="'+!!on+'"><span class="chk">✓</span><span class="nm">'+esc(m.name)+'</span></button>'}).join(""):'<div class="empty">Tous les adhérents sont inscrits.</div>')+'</div><div class="bar"><button class="btn sec" data-a="closeS2">Annuler</button><button class="btn" data-a="savep"'+(n?'':' disabled')+'>Ajouter ('+n+')</button></div>'}
@@ -470,6 +481,27 @@ async function act(a,el,e){
   case"delm":return armed("dm"+id,function(){delete ST.msel[id];delete ST.members[id];delete ST.levels[id];render(true);guard(db.doc("members/"+id).delete());guard(db.doc("levels/"+id).delete())});
   case"addslot":{var sid=uid();var sl={day:+(ST.form.slotDay||1),time:ST.form.slotTime||"18:00",place:(ST.form.slotPlace||"").trim(),label:(ST.form.slotLabel||"").trim()};
     ST.slots[sid]=sl;ST.form.slotPlace="";ST.form.slotLabel="";render(true);return guard(db.doc("slots/"+sid).set(sl))}
+  case"editslot":{var es=ST.slots[id];if(!es)return;ST.form.esDay=+es.day||1;ST.form.esTime=es.time||"18:00";ST.form.esLabel=es.label||"";ST.form.esPlace=es.place||"";ST.sheet={k:"slot",id:id};return render(true)}
+  case"saveslot":{var eid2=ST.sheet.id,old=ST.slots[eid2];if(!old){ST.sheet=null;return render(true)}
+    var ns=Object.assign({},old,{day:+(ST.form.esDay||1),time:ST.form.esTime||"18:00",label:(ST.form.esLabel||"").trim(),place:(ST.form.esPlace||"").trim()});
+    var o1={},n1={};o1[eid2]=old;n1[eid2]=ns;var now2=new Date(),oS=sessionsFor(o1,{},now2)[0],nS=sessionsFor(n1,{},now2)[0];
+    var moves=[];
+    if(oS&&nS&&oS.sk!==nS.sk){
+      if(ns.weeks&&ns.weeks[oS.d]){ns.weeks=Object.assign({},ns.weeks);ns.weeks[nS.d]=ns.weeks[oS.d];delete ns.weeks[oS.d]}
+      Object.keys(ST.signups).forEach(function(k){var sg=ST.signups[k];if(sg.sk!==oS.sk)return;var nd=Object.assign({},sg,{sk:nS.sk,d:nS.d});delete ST.signups[k];ST.signups[nS.sk+"__"+sg.mid]=nd;moves.push([k,nS.sk+"__"+sg.mid,nd])});
+      if(ST.teams[oS.sk]){ST.teams[nS.sk]=ST.teams[oS.sk];delete ST.teams[oS.sk];moves.push(["teams",oS.sk,nS.sk])}}
+    ST.slots[eid2]=ns;ST.sheet=null;render(true);toast("Créneau modifié");
+    await guard(db.doc("slots/"+eid2).set(ns));
+    for(var mv=0;mv<moves.length;mv++){var M=moves[mv];
+      if(M[0]==="teams"){await guard(db.doc("teams/"+M[2]).set(ST.teams[M[2]]));await guard(db.doc("teams/"+M[1]).delete())}
+      else{await guard(db.doc("signups/"+M[1]).set(M[2]));await guard(db.doc("signups/"+M[0]).delete())}}
+    return}
+  case"wk":{var sid3=sk.slice(11),dk=sk.slice(0,10),sl3=ST.slots[sid3];if(!sl3)return;
+    var W=Object.assign({},sl3.weeks||{}),lim=new Date();lim.setDate(lim.getDate()-60);var limS=ymd(lim);
+    Object.keys(W).forEach(function(k){if(k<limS)delete W[k]});
+    var F=Object.assign({},W[dk]||{}),kk=el.dataset.k;F[kk]=!F[kk];if(!F.match)F.apero=false;
+    if(F.match||F.apero)W[dk]=F;else delete W[dk];
+    var ns3=Object.assign({},sl3,{weeks:W});ST.slots[sid3]=ns3;render(true);return guard(db.doc("slots/"+sid3).set(ns3))}
   case"delslot":return armed("ds"+id,function(){delete ST.slots[id];render(true);guard(db.doc("slots/"+id).delete())});
   case"addev":{var t=(ST.form.evTitle||"").trim();if(!t||!ST.form.evDate)return toast("Titre et date obligatoires");
     var eid=uid(),ev={title:t,date:ST.form.evDate,time:ST.form.evTime||"",place:(ST.form.evPlace||"").trim(),desc:(ST.form.evDesc||"").trim()};
