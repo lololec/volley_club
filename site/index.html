@@ -104,6 +104,10 @@ nav button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
 .team header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 14px 6px}
 .team h3{font-size:22px}
 .team.mt{--tc:#8b5cf6}
+.tgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:start}
+.tgrid .team header{flex-wrap:wrap;padding:10px 10px 4px}.tgrid .team h3{font-size:18px}
+.tgrid .chip{padding-left:10px;padding-right:10px}.tgrid .chip .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tgrid .team p.sub{padding:0 10px 10px!important;font-size:13px}
 .avg{font-family:var(--disp);font-weight:700;font-size:20px;white-space:nowrap}
 .avg small{color:var(--mute);font-weight:600;font-size:13px}
 .chip{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid var(--line);background:var(--card)}
@@ -226,15 +230,14 @@ function sizes(n){
   for(k=Math.ceil(n/5);k<=Math.floor(n/4);k++){best=k;break}
   if(!best){var bd=1e9;for(k=1;k<=n;k++){var df=Math.abs(n/k-4.5);if(df<=bd){bd=df;best=k}}if(n>=6&&best<2)best=2}
   var base=Math.floor(n/best),extra=n%best,r=[];for(var i=0;i<best;i++)r.push(base+(i<extra?1:0));return r}
-function sizesPref(n,p){if(n<=0)return[];if(!p)return sizes(n);var best=1,bs=1e9;
-  for(var k=(n>=6?2:1);k<=n;k++){var b=Math.floor(n/k),x=n%k,sc=0;for(var i=0;i<k;i++){var s=b+(i<x?1:0);sc+=Math.abs(s-p)+(s>p?1:0)+(s<3?3:0)}if(sc<bs){bs=sc;best=k}}
-  var b2=Math.floor(n/best),x2=n%best,r=[];for(var j=0;j<best;j++)r.push(b2+(j<x2?1:0));return r}
+function sizesCourts(n,c){if(n<=0)return[];if(!c)return sizes(n);var k=Math.min(2*c,n),b=Math.floor(n/k),x=n%k,r=[];for(var i=0;i<k;i++)r.push(b+(i<x?1:0));return r}
+function courtsOf(sk){var t=ST.teams[sk],c=t?+t.courts:0;return c>=1&&c<=3?c:2}
 function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
 function sumL(t){return t.reduce(function(s,p){return s+p.level},0)}
 function mean(t){return t.length?sumL(t)/t.length:0}
 function cost(T){var m=T.map(mean),mu=m.reduce(function(a,b){return a+b},0)/m.length;return m.reduce(function(s,x){return s+(x-mu)*(x-mu)},0)}
-function makeTeams(pl,groups,pref){
-  var sz=sizesPref(pl.length,pref);if(!sz.length)return[];
+function makeTeams(pl,groups,courts){
+  var sz=sizesCourts(pl.length,courts);if(!sz.length)return[];
   var byId={},used={},units=[],maxS=Math.max.apply(null,sz),locked={};
   pl.forEach(function(p){byId[p.id]=p});
   (groups||[]).forEach(function(g){var m=g.filter(function(id){return byId[id]&&!used[id]}).slice(0,maxS);
@@ -259,8 +262,8 @@ function makeTeams(pl,groups,pref){
 
 /* ---------- Base partagée ---------- */
 function guard(p){return Promise.resolve(p).catch(function(e){toast(e&&e.code==="invalid_argument"?"Action refusée : vérifie tes droits d’accès.":"Action impossible ("+((e&&e.code)||"erreur")+")")})}
-function writeTeams(sk,teams,groups,pub,size){
-  var doc={teams:teams.map(function(m){return{m:m}}),together:groups.map(function(m){return{m:m}}),published:!!pub,size:size===undefined?((ST.teams[sk]&&ST.teams[sk].size)||0):size};
+function writeTeams(sk,teams,groups,pub,courts){
+  var doc={teams:teams.map(function(m){return{m:m}}),together:groups.map(function(m){return{m:m}}),published:!!pub,courts:courts===undefined?courtsOf(sk):courts};
   ST.teams[sk]=doc;render(true);
   ST.q2[sk]=(ST.q2[sk]||Promise.resolve()).then(function(){return guard(ST.db.doc("teams/"+sk).set(doc))});return ST.q2[sk]}
 function watch(name,target,ref){
@@ -328,8 +331,9 @@ function vTeams(s){
   var parts=tregs(sk),h='';
   
   
-  var pref=(ST.teams[sk]&&ST.teams[sk].size)||0;
-  h+='<label style="margin-top:0">Joueurs par équipe</label><div class="seg" style="margin-top:4px">'+[[0,"Auto"],[3,"3"],[4,"4"],[5,"5"]].map(function(o){return'<button data-a="tsize" data-v="'+o[0]+'" class="'+(pref===o[0]?'on':'')+'" aria-pressed="'+(pref===o[0])+'">'+o[1]+'</button>'}).join("")+'</div><p class="sub" style="margin:-4px 0 12px">Pris en compte au prochain tirage.</p>';
+  var crt=courtsOf(sk),SZ=sizesCourts(parts.length,crt),smin=SZ.length?Math.min.apply(null,SZ):0,smax=SZ.length?Math.max.apply(null,SZ):0;
+  h+='<label style="margin-top:0">Terrains</label><div class="seg" style="margin-top:4px">'+[[1,"1"],[2,"2"],[3,"3"]].map(function(o){return'<button data-a="tcourts" data-v="'+o[0]+'" class="'+(crt===o[0]?'on':'')+'" aria-pressed="'+(crt===o[0])+'">'+o[1]+'</button>'}).join("")+'</div>'+
+  '<p class="sub" style="margin:-4px 0 12px">'+(SZ.length?parts.length+' joueur'+(parts.length>1?'s':'')+' → '+SZ.length+' équipe'+(SZ.length>1?'s':'')+' de '+(smin===smax?smin:smin+' à '+smax)+(smax>5?' · <b style="color:var(--bad)">plus de 5 par équipe, ajoute un terrain</b>':'')+(smin<3?' · <b style="color:var(--bad)">moins de 3 par équipe, enlève un terrain</b>':'')+'. ':'')+'Pris en compte au prochain tirage.</p>';
   h+='<div class="bar"><button class="btn sec sm'+(ST.tgOpen?' editon':'')+'" data-a="tg">Mettre ensemble</button></div>';
   if(ST.tgOpen){
     var inG={};tv.groups.forEach(function(g){g.forEach(function(m){inG[m]=1})});
@@ -344,8 +348,9 @@ function vTeams(s){
   h+='<div class="bar" style="margin-top:-4px"><button class="btn sec'+(ST.edit?' editon':'')+'" data-a="edit"'+(tv.exists?'':' disabled')+'>'+(ST.edit?'Terminer l’édition':'Mode édition')+'</button></div>';
   if(ST.edit)h+='<div class="note">Glisse un joueur d’une équipe à l’autre, ou touche-le pour choisir sa nouvelle équipe. Chaque changement est enregistré.</div>';
   var MT=rsvpIds(sk,"match");
-  if(MT.length)h+='<section class="card team mt"><header><h3>Équipe match'+(MT.indexOf(ST.me)>-1?' <span class="tag">ton équipe</span>':'')+'</h3><div class="avg"><small>'+MT.length+' joueur'+(MT.length>1?'s':'')+'</small></div></header>'+MT.map(function(m){return chip(m,adm,false)}).join("")+'<p class="sub" style="padding:0 14px 12px">Pas pris en compte dans le tirage des équipes.</p></section>';
-  h+='<div class="'+(ST.edit?'editing':'')+'">'+(tv.exists||tv.bin.length?teamCards(tv,adm,ST.edit):'<div class="card empty">Aucune équipe pour l’instant.'+(parts.length<2?'<br>Il faut au moins 2 inscrits.':'')+'</div>')+'</div>';
+  var mbox=MT.length?'<section class="card team mt"><header><h3>Équipe match'+(MT.indexOf(ST.me)>-1?' <span class="tag">ton équipe</span>':'')+'</h3><div class="avg"><small>'+MT.length+' joueur'+(MT.length>1?'s':'')+'</small></div></header>'+MT.map(function(m){return chip(m,adm,false)}).join("")+'<p class="sub" style="padding:0 14px 12px">Pas pris en compte dans le tirage.</p></section>':'';
+  var tbox='<div class="'+(ST.edit?'editing':'')+'">'+(tv.exists||tv.bin.length?teamCards(tv,adm,ST.edit):'<div class="card empty">Aucune équipe pour l’instant.'+(parts.length<2?'<br>Il faut au moins 2 inscrits.':'')+'</div>')+'</div>';
+  h+=mbox?'<div class="tgrid"><div>'+mbox+'</div>'+tbox+'</div>':tbox;
   return h}
 function rsvpBar(sk,c){var cur=(ST.signups[sk+"__"+ST.me]||{}).r;
   return'<div class="seg" role="group" aria-label="Ma réponse" style="margin:'+(c?'0':'14px 0 12px')+'">'+[["yes","Présent"],["match","Match"],["maybe","Pas sûr"],["no","Absent"]].filter(function(o){return!(o[0]==="match"&&sk.indexOf("ev-")===0)}).map(function(o){return'<button data-a="rsvp" data-sk="'+esc(sk)+'" data-v="'+o[0]+'" class="'+(cur===o[0]?'on':'')+'" aria-pressed="'+(cur===o[0])+'">'+o[1]+'</button>'}).join("")+'</div>'}
@@ -524,13 +529,13 @@ async function act(a,el,e){
   case"tgmake":{var sel=Object.keys(ST.tgSel).filter(function(k){return ST.tgSel[k]});if(sel.length<2||sel.length>5)return;
     ST.tgSel={};var tvv=teamView(ST.view);return writeTeams(ST.view,docTeams(ST.view),tvv.groups.concat([sel]),tvv.published)}
   case"tgdel":{var gs=docGroups(ST.view);gs.splice(+el.dataset.i,1);return writeTeams(ST.view,docTeams(ST.view),gs,teamView(ST.view).published)}
-  case"tsize":{var tv4=teamView(ST.view);return writeTeams(ST.view,docTeams(ST.view),tv4.groups,tv4.published,+el.dataset.v)}
+  case"tcourts":{var cv=+el.dataset.v||2;var tv4=teamView(ST.view);return writeTeams(ST.view,docTeams(ST.view),tv4.groups,tv4.published,cv)}
   case"moveto":ST.sheet=null;return moveTo(id,el.dataset.z);
   case"edit":ST.edit=!ST.edit;return render(true);
   case"pub":{var tv2=teamView(ST.view);return writeTeams(ST.view,docTeams(ST.view),docGroups(ST.view),!tv2.published)}
   case"gen":{var sk3=ST.view,tv3=teamView(sk3);
     var run=function(){var pl=tregs(sk3).map(function(m){return{id:m,name:nameOf(m),level:lv(m)}});
-      var T=makeTeams(pl,docGroups(sk3),(ST.teams[sk3]&&ST.teams[sk3].size)||0).map(function(t){return t.map(function(p){return p.id})});
+      var T=makeTeams(pl,docGroups(sk3),courtsOf(sk3)).map(function(t){return t.map(function(p){return p.id})});
       ST.edit=false;writeTeams(sk3,T,docGroups(sk3),false);toast("Équipes formées")};
     if(tv3.exists)return armed("gen",run);run()}}
 }
