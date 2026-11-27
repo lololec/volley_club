@@ -64,6 +64,7 @@ nav button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
 .seg button{flex:1;border:0;background:none;border-radius:11px;padding:10px 6px;font-weight:600;color:var(--mute)}
 .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .sess{display:flex;flex-direction:column;gap:10px;padding:12px;margin-bottom:10px}
+.sbt{display:flex;gap:8px}.sbt .btn{flex:1}
 .tag.tb{background:#2f80ed;color:#fff}
 .tag.tm{background:#8b5cf6;color:#fff}
 .tag.ta{background:#f5b301;color:#1c1c1f}
@@ -295,6 +296,7 @@ function sessCard(s,showDesc){
   var badge='<div class="dbg"><span>'+esc(dt.toLocaleDateString("fr-FR",{weekday:"short"}).replace(".",""))+'</span><b>'+dt.getDate()+'</b><span>'+esc(dt.toLocaleDateString("fr-FR",{month:"short"}).replace(".",""))+'</span></div>';
   return '<div class="card sess"><button class="sinfo" data-a="open" data-sk="'+esc(s.sk)+'">'+badge+'<div style="min-width:0"><div class="stt">'+esc(s.title)+' <span class="tag'+(s.kind==="event"?'':' tb')+'">'+(s.kind==="event"?'Événement':'Entraînement')+'</span>'+wkTags(s.sk)+'</div><div class="sub">'+
   (s.time?esc(s.time.replace(":","h"))+' · ':'')+(s.place?esc(s.place)+' · ':'')+(s.kind==="event"?n+' présent'+(n>1?'s':'')+(mb?' · '+mb+' pas sûr'+(mb>1?'s':''):''):n+' inscrit'+(n>1?'s':''))+'</div>'+(showDesc&&s.desc?'<div class="desc">'+esc(s.desc)+'</div>':'')+'</div></button>'+
+  '<div class="sbt"><button class="btn sec sm" data-a="open" data-sk="'+esc(s.sk)+'" data-v="inscrits">Inscrits ('+n+')</button><button class="btn sec sm" data-a="open" data-sk="'+esc(s.sk)+'" data-v="equipes">Équipes'+(teamView(s.sk).published?' ✓':'')+'</button></div>'+
   (ST.me&&ST.members[ST.me]?rsvpBar(s.sk,true):'')+(ST.adminOK&&s.kind==="slot"?'<div class="wks">'+wkToggles(s)+'</div>':'')+'</div>'}
 function boxes(S){var w=S.filter(function(s){return s.kind!=="event"}),e=S.filter(function(s){return s.kind==="event"});
   function box(cls,title,L){return L.length?'<section class="box '+cls+'" aria-label="'+title+'"><h2>'+title+' <span class="sub">('+L.length+')</span></h2>'+L.map(function(s){return sessCard(s,false)}).join("")+'</section>':''}
@@ -342,7 +344,7 @@ function vTeams(s){
   h+='<div class="'+(ST.edit?'editing':'')+'">'+(tv.exists||tv.bin.length?teamCards(tv,adm,ST.edit):'<div class="card empty">Aucune équipe pour l’instant.'+(parts.length<2?'<br>Il faut au moins 2 inscrits.':'')+'</div>')+'</div>';
   return h}
 function rsvpBar(sk,c){var cur=(ST.signups[sk+"__"+ST.me]||{}).r;
-  return'<div class="seg" role="group" aria-label="Ma réponse" style="margin:'+(c?'0':'14px 0 12px')+'">'+[["yes","Présent"],["match","Match"],["maybe","Pas sûr"],["no","Absent"]].map(function(o){return'<button data-a="rsvp" data-sk="'+esc(sk)+'" data-v="'+o[0]+'" class="'+(cur===o[0]?'on':'')+'" aria-pressed="'+(cur===o[0])+'">'+o[1]+'</button>'}).join("")+'</div>'}
+  return'<div class="seg" role="group" aria-label="Ma réponse" style="margin:'+(c?'0':'14px 0 12px')+'">'+[["yes","Présent"],["match","Match"],["maybe","Pas sûr"],["no","Absent"]].filter(function(o){return!(o[0]==="match"&&sk.indexOf("ev-")===0)}).map(function(o){return'<button data-a="rsvp" data-sk="'+esc(sk)+'" data-v="'+o[0]+'" class="'+(cur===o[0]?'on':'')+'" aria-pressed="'+(cur===o[0])+'">'+o[1]+'</button>'}).join("")+'</div>'}
 function rsvpSection(sk,r,title,adm){var L=rsvpIds(sk,r);if(!L.length)return'';
   return'<h2 style="font-size:18px">'+title+' ('+L.length+')</h2><div class="card">'+L.map(function(m){return'<div class="row'+(m===ST.me?' me':'')+'"><span class="nm">'+esc(nameOf(m))+(m===ST.me?' <span class="tag">moi</span>':'')+'</span>'+(adm?'<button class="x" data-a="rmp" data-id="'+m+'" aria-label="Retirer '+esc(nameOf(m))+'">×</button>':'')+'</div>'}).join("")+'</div>'}
 function vSession(){
@@ -439,7 +441,7 @@ async function act(a,el,e){
   case"lock":if(!ST.isEditor)return toast("Espace réservé aux personnes qui peuvent modifier la page.");if(ST.adminOK){ST.tab="admin";ST.view=null;return render(true)}ST.form.code="";ST.sheet={k:"code"};return render(true);
   case"relock":if(window.VC_ADMIN)window.VC_ADMIN.logout();ST.adminOK=false;try{sessionStorage.removeItem("vc-adm")}catch(x){}ST.tab="seances";ST.view=null;ST.edit=false;return render(true);
   case"tab":ST.tab=el.dataset.t;ST.view=null;ST.edit=false;return render(true);
-  case"open":ST.view=sk;ST.sub="inscrits";ST.edit=false;ST.tgOpen=false;ST.snap="full";ST.paneEnter=true;return render(true);
+  case"open":ST.view=sk;ST.sub=el.dataset.v==="equipes"?"equipes":"inscrits";ST.edit=false;ST.tgOpen=false;ST.snap="full";ST.paneEnter=true;return render(true);
   case"back":return closePane();
   case"sub":ST.sub=el.dataset.v;return render(true);
   case"pickme":ST.me=id;lsSet("vc-me",id);saveMe(id);ST.q="";return render(true);
