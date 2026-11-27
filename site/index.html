@@ -103,6 +103,7 @@ nav button.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--acc)}
 .team{margin-bottom:12px;border-left:6px solid var(--tc,var(--acc))}
 .team header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 14px 6px}
 .team h3{font-size:22px}
+.team.mt{--tc:#8b5cf6}
 .avg{font-family:var(--disp);font-weight:700;font-size:20px;white-space:nowrap}
 .avg small{color:var(--mute);font-weight:600;font-size:13px}
 .chip{display:flex;align-items:center;gap:10px;padding:11px 14px;border-top:1px solid var(--line);background:var(--card)}
@@ -207,13 +208,14 @@ function upcomingEvents(){var ws=winStart(new Date());return Object.keys(ST.even
 function lv(id){var l=ST.levels[id];return l&&+l.level>=1?Math.min(3,+l.level):2}
 function memberList(){return Object.keys(ST.members).map(function(id){return{id:id,name:ST.members[id].name||"?"}}).sort(function(a,b){return a.name.localeCompare(b.name,"fr")})}
 function regs(sk){var o=[];Object.keys(ST.signups).forEach(function(k){var s=ST.signups[k];if(s.sk===sk&&ST.members[s.mid]&&(!s.r||s.r==="yes"||s.r==="match"))o.push(s.mid)});return o}
+function tregs(sk){return regs(sk).filter(function(m){return(ST.signups[sk+"__"+m]||{}).r!=="match"})}
 function rsvpIds(sk,r){var o=[];Object.keys(ST.signups).forEach(function(k){var s=ST.signups[k];if(s.sk===sk&&s.r===r&&ST.members[s.mid])o.push(s.mid)});return o.sort(function(a,b){return nameOf(a).localeCompare(nameOf(b),"fr")})}
 function nameOf(id){return ST.members[id]?ST.members[id].name:"?"}
 function stars(n){return '<span class="st" aria-label="niveau '+n+' sur 3">'+"★".repeat(n)+"<i>"+"★".repeat(3-n)+"</i></span>"}
 function docTeams(sk){var t=ST.teams[sk];return t&&t.teams?t.teams.map(function(x){return x.m||[]}):[]}
 function docGroups(sk){var t=ST.teams[sk];return t&&t.together?t.together.map(function(x){return x.m||[]}):[]}
 function teamView(sk){
-  var parts=regs(sk),inP={};parts.forEach(function(p){inP[p]=1});var t=ST.teams[sk],placed={};
+  var parts=tregs(sk),inP={};parts.forEach(function(p){inP[p]=1});var t=ST.teams[sk],placed={};
   var teams=docTeams(sk).map(function(a){return a.filter(function(m){return inP[m]})}).filter(function(a){return a.length});
   teams.forEach(function(a){a.forEach(function(m){placed[m]=1})});
   return{teams:teams,bin:parts.filter(function(m){return!placed[m]}),published:!!(t&&t.published),exists:teams.length>0,groups:docGroups(sk)}}
@@ -323,7 +325,7 @@ function teamCards(tv,adm,edit){
   return h}
 function vTeams(s){
   var sk=s.sk,tv=teamView(sk),adm=ST.adminOK;
-  var parts=regs(sk),h='';
+  var parts=tregs(sk),h='';
   
   
   var pref=(ST.teams[sk]&&ST.teams[sk].size)||0;
@@ -341,6 +343,8 @@ function vTeams(s){
   h+='<div class="bar"><button class="btn'+(ST.arm==="gen"?' armed':'')+'" data-a="gen"'+(parts.length<2?' disabled':'')+'>'+(tv.exists?(ST.arm==="gen"?'Confirmer le nouveau tirage':'Refaire le tirage'):'Former les équipes')+'</button></div>';
   h+='<div class="bar" style="margin-top:-4px"><button class="btn sec'+(ST.edit?' editon':'')+'" data-a="edit"'+(tv.exists?'':' disabled')+'>'+(ST.edit?'Terminer l’édition':'Mode édition')+'</button></div>';
   if(ST.edit)h+='<div class="note">Glisse un joueur d’une équipe à l’autre, ou touche-le pour choisir sa nouvelle équipe. Chaque changement est enregistré.</div>';
+  var MT=rsvpIds(sk,"match");
+  if(MT.length)h+='<section class="card team mt"><header><h3>Équipe match'+(MT.indexOf(ST.me)>-1?' <span class="tag">ton équipe</span>':'')+'</h3><div class="avg"><small>'+MT.length+' joueur'+(MT.length>1?'s':'')+'</small></div></header>'+MT.map(function(m){return chip(m,adm,false)}).join("")+'<p class="sub" style="padding:0 14px 12px">Pas pris en compte dans le tirage des équipes.</p></section>';
   h+='<div class="'+(ST.edit?'editing':'')+'">'+(tv.exists||tv.bin.length?teamCards(tv,adm,ST.edit):'<div class="card empty">Aucune équipe pour l’instant.'+(parts.length<2?'<br>Il faut au moins 2 inscrits.':'')+'</div>')+'</div>';
   return h}
 function rsvpBar(sk,c){var cur=(ST.signups[sk+"__"+ST.me]||{}).r;
@@ -525,7 +529,7 @@ async function act(a,el,e){
   case"edit":ST.edit=!ST.edit;return render(true);
   case"pub":{var tv2=teamView(ST.view);return writeTeams(ST.view,docTeams(ST.view),docGroups(ST.view),!tv2.published)}
   case"gen":{var sk3=ST.view,tv3=teamView(sk3);
-    var run=function(){var pl=regs(sk3).map(function(m){return{id:m,name:nameOf(m),level:lv(m)}});
+    var run=function(){var pl=tregs(sk3).map(function(m){return{id:m,name:nameOf(m),level:lv(m)}});
       var T=makeTeams(pl,docGroups(sk3),(ST.teams[sk3]&&ST.teams[sk3].size)||0).map(function(t){return t.map(function(p){return p.id})});
       ST.edit=false;writeTeams(sk3,T,docGroups(sk3),false);toast("Équipes formées")};
     if(tv3.exists)return armed("gen",run);run()}}
@@ -544,7 +548,7 @@ function zoneAt(){var el=document.elementFromPoint(drag.x,drag.y);return el&&el.
 function hl(){document.querySelectorAll(".over").forEach(function(n){n.classList.remove("over")});var z=drag&&zoneAt();if(z)z.classList.add("over")}
 function autoScroll(){if(!drag){scrollT=0;return}var scr=$(".pane-in")||window;if(drag.y<90)scr.scrollBy(0,-14);else if(drag.y>window.innerHeight-110)scr.scrollBy(0,14);scrollT=requestAnimationFrame(autoScroll)}
 document.addEventListener("pointerdown",function(e){
-  if(!ST.edit||e.button>0)return;var c=e.target.closest(".chip[data-mid]");if(!c)return;
+  if(!ST.edit||e.button>0)return;var c=e.target.closest(".editing .chip[data-mid]");if(!c)return;
   e.preventDefault();var r=c.getBoundingClientRect(),g=c.cloneNode(true);g.classList.add("ghost");g.style.width=r.width+"px";document.body.appendChild(g);
   drag={mid:c.dataset.mid,g:g,el:c,dx:e.clientX-r.left,dy:e.clientY-r.top,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false};c.classList.add("lift");ghostMove();scrollT=requestAnimationFrame(autoScroll)});
 window.addEventListener("pointermove",function(e){if(!drag)return;drag.x=e.clientX;drag.y=e.clientY;if(Math.abs(e.clientX-drag.sx)+Math.abs(e.clientY-drag.sy)>8)drag.moved=true;ghostMove();hl()});
